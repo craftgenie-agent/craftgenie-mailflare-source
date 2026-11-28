@@ -1,0 +1,19 @@
+{
+  "name": "mailflare-email-relay",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.127.1",
+    "@cloudflare/workers-types": "^5.0.0",
+    "typescript": "^5"
+  },
+  "overrides": {
+    "sharp": "0.35.5",
+    "undici": "7.30.2"
+  }
+}

@@ -1,0 +1,57 @@
+# CraftGenie Mail install profile: Mailflare built from this repository, PostgreSQL 17,
+# and Mailpit for development (profile "dev"). Run from this directory; see README.md.
+#   cp .env.example .env   # then fill in the empty values
+#   docker compose --profile dev up -d --build
+name: ${COMPOSE_PROJECT_NAME:-craftgenie-mail}
+
+services:
+  mailflare:
+    build:
+      context: ../..
+      args:
+        # The Turnstile site key is compiled into the client bundle.
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+    image: ${MAILFLARE_IMAGE:-craftgenie-mailflare:local}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      # An explicit DATABASE_URL in .env (a managed database) wins over the bundled one.
+      DATABASE_URL: ${DATABASE_URL:-postgres://mailflare:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/mailflare?sslmode=disable}
+      SMTP_INBOUND_PORT: ${SMTP_INBOUND_PORT:-2525}
+    ports:
+      - "${PUBLISH_HTTP_ADDRESS:-127.0.0.1}:${PUBLISH_HTTP_PORT:-3000}:3000"
+      - "${PUBLISH_SMTP_ADDRESS:-127.0.0.1}:${PUBLISH_SMTP_PORT:-2525}:${SMTP_INBOUND_PORT:-2525}"
+    volumes:
+      - mailflare-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17.7-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mailflare
+      POSTGRES_USER: mailflare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mailflare -d mailflare"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Catches all outbound mail for development: SMTP_URL=smtp://mailpit:1025, UI on PUBLISH_MAILPIT_PORT.
+  mailpit:
+    image: axllent/mailpit:v1.28
+    profiles: ["dev"]
+    restart: unless-stopped
+    ports:
+      - "${PUBLISH_HTTP_ADDRESS:-127.0.0.1}:${PUBLISH_MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  mailflare-data:
+  postgres-data:
